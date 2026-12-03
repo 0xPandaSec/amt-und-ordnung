@@ -402,8 +402,9 @@ Seit v0.4 im Netz spielbar (zum Testen mit Freunden):
 - Tests: 400 simulierte Netzpartien prüfen, dass keine verdeckte Karte durchsickert;
   `tests/net_smoke.ps1` spielt eine echte Netzpartie mit drei Prozessen
 
-Noch offen: Sound, Hotseat, Schwierigkeitsgrade, Tutorial, Englisch, Export für Mitspieler
-ohne Godot.
+Windows-Build als ZIP (`tools/release/build_windows.ps1`), verteilt über GitHub-Releases.
+
+Noch offen: Sound, Hotseat, Schwierigkeitsgrade, Tutorial, Englisch.
 
 ---
 

@@ -92,6 +92,14 @@ Kartenzahlen der anderen, die Ablage, gezogene Bescheide. Fremde Handkarten, die
 Deckreihenfolge und wohin jemand einen Bescheid zurücklegt, verlassen den Host nie. Der
 Host-Rechner selbst kennt technisch alles; für eine Freundesrunde reicht das.
 
+**Für Mitspieler ohne Godot:** fertige Windows-ZIP unter *Releases* auf GitHub
+(entpacken, `AmtUndOrdnung.exe` starten, Hinweise in `LIESMICH.txt`). Neu bauen:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/release/build_windows.ps1 -Version 0.4
+# -> build/Amt-und-Ordnung-v0.4-Windows.zip (braucht die Godot-Export-Vorlagen 4.7.2)
+```
+
 Schneller testen ohne Menü:
 
 ```powershell
@@ -308,7 +316,7 @@ amt-und-ordnung/
 
 ## Voraussetzungen
 
-- **Godot 4.7** für das 3D-Spiel (auch jeder Mitspieler im Netz, solange es keinen Export gibt)
+- **Godot 4.7** für das 3D-Spiel (Mitspieler können stattdessen die Windows-ZIP nehmen)
 - Python 3.10+ für Druckvorlage und Karten-Texturen
 - `playwright` (`pip install playwright`) — nutzt das installierte Chrome, kein Browser-Download
 - `pillow` und `numpy` (`pip install pillow numpy`) — verkleinern die Illustrationen und erzeugen den Comic-Look

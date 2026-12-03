@@ -1,0 +1,55 @@
+﻿AMT & ORDNUNG – Netzspiel-Test (Version 0.4)
+=============================================
+
+Bürokratie-Satire als Kartenspiel: Wer zuletzt keinen Auflagenbescheid kassiert,
+gewinnt. Allein gegen drei Bots oder mit bis zu drei Freunden übers Netz.
+
+
+STARTEN
+-------
+AmtUndOrdnung.exe doppelklicken. Nichts installieren, alles steckt in der Datei.
+
+Windows warnt beim ersten Start ("Der Computer wurde durch Windows geschützt"),
+weil das Spiel nicht signiert ist: auf "Weitere Informationen" klicken, dann
+auf "Trotzdem ausführen".
+
+
+MIT FREUNDEN SPIELEN
+--------------------
+1. Einer klickt "Tisch eröffnen" (der Host).
+   Windows fragt nach der Firewall: "Zugriff zulassen" klicken.
+2. Die anderen tragen ihren Namen und die Adresse des Hosts ein, dann "Beitreten".
+3. Der Host klickt "Partie starten". Leere Plätze spielen Bots.
+
+Welche Adresse? Der Host sieht sie in seiner Lobby (mit Kopieren-Knopf):
+- Gleiches WLAN: die Adresse unter "Heimnetz".
+- Übers Internet: die Adresse unter "Internet" (der Router gibt den Port
+  automatisch frei, wenn er UPnP kann).
+- Klappt das nicht: alle installieren Tailscale (https://tailscale.com),
+  melden sich im selben Netz an und nehmen die Adresse unter "Tailscale".
+  Das ist der zuverlässigste Weg.
+- Oder im Router des Hosts UDP-Port 24642 auf seinen PC weiterleiten.
+
+Alle brauchen dieselbe Version dieses Downloads.
+Fliegt jemand raus, spielt ein Bot seinen Platz weiter.
+
+
+STEUERUNG
+---------
+Karte anklicken ............. ausspielen (gleiche Dokumente sammeln = Kombo)
+Ziehstapel oder Leertaste ... Karte ziehen, Zug beenden
+Mitspieler anklicken ........ Ziel wählen
+F ........................... Formfehler (wenn jemand anderes etwas ausspielt)
+Rechte Maustaste halten ..... umsehen
+R ........................... neue Partie (im Netz: nur der Host)
+M ........................... zurück ins Menü / Tisch verlassen
+Esc ......................... beenden
+
+
+VORAUSSETZUNGEN
+---------------
+Windows 10 oder 11, 64 Bit, Grafikkarte mit Vulkan oder DirectX 12.
+
+
+Regeln und Quellcode: https://github.com/0xPandaSec/amt-und-ordnung
+Schriften: Bangers und Comic Neue, SIL Open Font License.
