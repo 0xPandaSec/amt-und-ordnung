@@ -3,6 +3,7 @@
 import html
 import io
 import json
+import re
 import sys
 from base64 import b64encode
 from pathlib import Path
@@ -11,6 +12,16 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import art_gen  # noqa: E402
+import comic_fx  # noqa: E402
+
+FONTS = Path(__file__).resolve().parent / "fonts"
+FONT_FACES = [
+    ("Bangers", "Bangers-Regular.ttf", 400, "normal"),
+    ("Comic Neue", "ComicNeue-Regular.ttf", 400, "normal"),
+    ("Comic Neue", "ComicNeue-Bold.ttf", 700, "normal"),
+    ("Comic Neue", "ComicNeue-Italic.ttf", 400, "italic"),
+    ("Comic Neue", "ComicNeue-BoldItalic.ttf", 700, "italic"),
+]
 
 LABELS = {
     "bedrohung": "Bedrohung",
@@ -27,6 +38,13 @@ PER_SHEET = 9
 
 # Zielbreite der eingebetteten Bilder. 57 mm Kartenbreite bei 400 dpi = ~900 px.
 ART_WIDTH = 1100
+
+# Seitenverhaeltnis des Bildfensters auf der Karte (57,1 x 36,9 mm innen).
+ART_ASPECT = 1.55
+
+# Nachbearbeitung fuer Bilder, die noch keinen Comic-Look haben (Tusche verdicken,
+# Palette, Raster). Die aktuellen Illustrationen sind bereits Comic -> aus.
+COMIC_FX = "--comic-fx" in sys.argv
 ART_QUALITY = 92
 
 
@@ -44,8 +62,43 @@ def expand(cards: list[dict]) -> list[dict]:
     return deck
 
 
-def encode_image(path: Path) -> str:
-    """Verkleinert das Bild und gibt es als base64-JPEG zurueck."""
+def font_css() -> str:
+    """Comic-Schriften (OFL) als eingebettete @font-face-Regeln.
+
+    Eingebettet statt verlinkt, damit HTML, PDF und Spieltexturen ohne Netz und
+    unabhaengig vom Arbeitsverzeichnis gleich aussehen.
+    """
+    rules = []
+    for family, file, weight, style in FONT_FACES:
+        data = b64encode((FONTS / file).read_bytes()).decode("ascii")
+        rules.append(
+            f'@font-face{{font-family:"{family}";font-weight:{weight};font-style:{style};'
+            f'src:url(data:font/ttf;base64,{data}) format("truetype");}}'
+        )
+    return "\n".join(rules)
+
+
+def rich(text: str) -> str:
+    """**fett** und Zeilen. Zeile 1 ist Fliesstext, jede weitere eine Kombo-Zeile."""
+    def inline(t: str) -> str:
+        return re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", html.escape(t))
+
+    lines = text.split("\n")
+    out = [f"<p>{inline(lines[0])}</p>"]
+    out += [f'<div class="row">{inline(line)}</div>' for line in lines[1:]]
+    return "".join(out)
+
+
+def title_class(name: str) -> str:
+    if len(name) > 18:
+        return "title xlong"
+    if len(name) > 13:
+        return "title long"
+    return "title"
+
+
+def encode_image(path: Path, accent: str | None = None) -> str:
+    """Bringt das Bild aufs Kartenformat, verkleinert es und gibt base64-JPEG zurueck."""
     from PIL import Image
 
     img = Image.open(path)
@@ -57,21 +110,37 @@ def encode_image(path: Path) -> str:
     else:
         img = img.convert("RGB")
 
+    if accent:
+        img = comic_fx.fit_panel(img, accent, ART_ASPECT)
+
     if img.width > ART_WIDTH:
         height = round(img.height * ART_WIDTH / img.width)
         img = img.resize((ART_WIDTH, height), Image.LANCZOS)
+
+    if accent and COMIC_FX:
+        img = comic_fx.comicify(img, accent)
 
     buf = io.BytesIO()
     img.save(buf, format="JPEG", quality=ART_QUALITY, optimize=True, progressive=True)
     return b64encode(buf.getvalue()).decode("ascii")
 
 
+_ART_CACHE: dict[str, tuple[str, str, bool]] = {}
+
+
 def load_art(stem: str) -> tuple[str, str, bool]:
     """Liefert (CSS-Regel, Karten-Markup, ist_platzhalter)."""
+    if stem in _ART_CACHE:
+        return _ART_CACHE[stem]
+    _ART_CACHE[stem] = _load_art(stem)
+    return _ART_CACHE[stem]
+
+
+def _load_art(stem: str) -> tuple[str, str, bool]:
     for ext in ("png", "jpg", "jpeg", "webp"):
         path = ROOT / "art" / f"{stem}.{ext}"
         if path.exists():
-            data = encode_image(path)
+            data = encode_image(path, art_gen.TINTS.get(stem))
             css = f".shot-{stem}{{background-image:url(data:image/jpeg;base64,{data})}}"
             return css, f'<div class="shot shot-{stem}"></div>', False
 
@@ -81,6 +150,7 @@ def load_art(stem: str) -> tuple[str, str, bool]:
 
 def render_card(card: dict, art: str, number: int, total: int) -> str:
     e = html.escape
+    sfx = f'<div class="sfx">{e(card["sfx"])}</div>' if card.get("sfx") else ""
     return f"""
 <div class="card" style="--c:{color_of(card)}">
   <div class="head">
@@ -89,18 +159,18 @@ def render_card(card: dict, art: str, number: int, total: int) -> str:
     </div>
     <div class="titles">
       <div class="overline">Amt f&uuml;r allgemeine Ordnung &middot; Formular {card["no"]:03d}</div>
-      <div class="title">{e(card["name"])}</div>
+      <div class="{title_class(card["name"])}">{e(card["name"])}</div>
     </div>
   </div>
   <div class="art">
     {art}
+    {sfx}
     <div class="stamp">{e(LABELS[card["category"]])}</div>
   </div>
   <div class="body">
     <div class="field">
       <div class="field-label">Wirkung</div>
-      <div class="effect">{e(card["effect"])}</div>
-      <div class="filler"><span>Aktenzeichen</span><i></i></div>
+      <div class="effect{' combo' if chr(10) in card['effect'] else ''}">{rich(card["effect"])}</div>
     </div>
     <div class="flavor">{e(card["flavor"])}</div>
   </div>
@@ -145,6 +215,7 @@ def build_html(cards: list[dict]) -> tuple[str, list[str]]:
 <meta charset="utf-8">
 <title>Amt &amp; Ordnung — Prototyp</title>
 <style>
+{font_css()}
 {css}
 {extra}
 </style>

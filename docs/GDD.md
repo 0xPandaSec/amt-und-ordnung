@@ -28,7 +28,7 @@ einen Widerspruch."*
 |---|---|
 | **Zielgruppe** | DACH, 18–45, Büro-/Behörden-Erfahrung, Humor-affin, Gelegenheitsspieler |
 | **Session-Länge** | 10–20 Minuten pro Runde |
-| **Modus** | Lokal 2–5 Spieler (Hotseat), Solo gegen KI-Bots |
+| **Modus** | Lokal 2–5 Spieler (Hotseat), Solo gegen KI-Bots; Netzspiel bis 4 Plätze als Testwerkzeug (seit v0.4) |
 | **Preis** | 8,99 – 9,99 € (Launch-Rabatt 15 %) |
 | **Vergleichstitel** | Exploding Kittens (Mechanik), Unstable Unicorns, Rento |
 | **USP** | Bürokratie-Satire im DACH-Raum. Kein anderes Kartenspiel besetzt dieses Thema. Art-Stil, der mit Typografie statt teurer Illustration funktioniert. |
@@ -69,14 +69,18 @@ auf jemand anderen abzuwälzen.
 ### 4.1 Aufbau
 
 1. Karten nach Typ sortieren.
-2. **1 Widerspruch pro Spieler** aus den 6 heraussortieren und beiseitelegen.
-3. **Auflagenbescheide** ins Deck mischen — Anzahl = **Spielerzahl − 1**
-   (2 → 1, 3 → 2, 4 → 3, 5 → 4).
-4. Alle **übrigen Widersprüche** ins Deck mischen.
-5. Deck mischen, **4 Karten pro Spieler** als Starthand austeilen.
-6. Jeder Spieler bekommt seinen beiseitegelegten **Widerspruch** auf die Hand
+2. Alle **Auflagenbescheide** und **Widersprüche** heraussortieren.
+3. Die übrigen Karten mischen, **4 Karten pro Spieler** als Starthand austeilen.
+4. Jeder Spieler bekommt **1 Widerspruch** auf die Hand
    → Starthand = 5 Karten, davon genau 1 Widerspruch.
-7. Der jüngste Spieler beginnt.
+5. **Auflagenbescheide** ins Deck mischen — Anzahl = **Spielerzahl − 1**
+   (2 → 1, 3 → 2, 4 → 3, 5 → 4); überzählige kommen aus dem Spiel.
+   Die **übrigen Widersprüche** ebenfalls ins Deck mischen.
+6. Der jüngste Spieler beginnt.
+
+> Bis v0.2 kamen die Bescheide *vor* dem Austeilen ins Deck. Dann konnte ein Bescheid in
+> einer Starthand landen, wofür es keine Regel gab. Die Regel-Engine folgt der neuen
+> Reihenfolge.
 
 ### 4.2 Ein Zug
 
@@ -333,7 +337,7 @@ Alle Texte müssen ab Tag 1 in einer `localization/`-Datei liegen. Kein String i
 | Humor funktioniert nur auf Deutsch | Reichweite | EN-Übersetzung von Muttersprachler:in |
 | Reaktionskette in Hotseat zu langsam | Spielspaß kippt | Timer, Hotseat-UI mit verdecktem Bildschirm |
 | Art wird zu teuer | Budget | Typografie-Look statt Illustration (siehe § 6) |
-| Scope Creep (Online-MP, Kampagne) | Release platzt | v1.0 ohne Online, Bots stattdessen |
+| Scope Creep (Online-MP, Kampagne) | Release platzt | v1.0 ohne Matchmaking und Server; das Netzspiel bleibt Direktverbindung (Host + Adresse) zum Testen mit Freunden |
 | Steam-Seite ohne Wishlists | Flop trotz gutem Spiel | Coming-Soon-Seite sobald Vertical Slice steht |
 
 ---
@@ -360,8 +364,9 @@ Umgesetzt:
 - Erste-Person-Kamera am Tisch, Blickneigung begrenzt, Umsehen per rechter Maustaste oder Pfeiltasten
 - Hand aus 5 Karten im Kameraraum, Anheben beim Überfahren (Physik-Raycast auf Kartenflächen)
 - Zieh- und Ablagestapel sichtbar, sobald der Zeiger nicht auf der Hand liegt
-- Drei Gegnerfiguren mit eigenem Kartenfächer, Blickbewegung und Atmung
-- Kartenoberflächen identisch zur Druckvorlage (gerendert aus `style.css`)
+- Drei Gegnerfiguren aus runden Formen mit Gesicht, Händen am Kartenfächer, Atmen, Blinzeln und Blickwechsel
+- Prozedurale Materialien, Kellerfenster, indirektes Licht (SDFGI) und Volumennebel
+- Kartenoberflächen identisch zur Druckvorlage (gerendert aus `style.css`), seit v0.2 im Comic-Layout
 
 Bewusste Festlegungen:
 
@@ -372,16 +377,42 @@ Bewusste Festlegungen:
   Zylindern und Kugeln schneller erreichbar als mit gekauften Platzhalter-Modellen. Die
   Figuren dürfen cartoonhaft sein; das passt zum Tusche-Stil der Karten.
 
-Noch offen: Regel-Engine, Karten ausspielen, Bots, Menü, Sound.
+Seit v0.3 spielbar:
+
+- Regel-Engine (`src/rules/`) ohne Grafik, mit Tests und Massensimulation:
+  2000 Bot-Partien mit 2–5 Spielern, Invarianten nach jedem Ereignis geprüft
+- Eine Partie gegen drei Bots am Tisch: alle Kartentypen, Kombos, Formfehler-Kette mit
+  Reaktionsfenster (3,5 s), Bescheid mit Zurücklegen an frei wählbarer Position,
+  Ausscheiden, Sieg, Neustart
+- Kartenflüge zwischen Händen und Stapeln, mitwachsende Stapel, Comic-HUD mit Stempeln
+- Smoke-Tests für die ganze Szene: Bots auf allen Plätzen und simulierte Klicks auf dem
+  Menschen-Platz
+
+Ergebnis der Simulation (4 Spieler): Siege nach Sitzplatz 118 / 139 / 125 / 118 von 500 —
+kein spürbarer Startvorteil. Eine Partie dauert im Schnitt knapp 50 Züge.
+
+Seit v0.4 im Netz spielbar (zum Testen mit Freunden):
+
+- Menü und Lobby: allein spielen, Tisch eröffnen, per Adresse beitreten; leere Plätze mit
+  Bots füllen oder nur Menschen (2–4)
+- Host führt die Partie (ENet/UDP); Clients bekommen pro Ereignis nur ihre Sicht
+  (eigene Hand, Kartenzahlen, Ablage) und schicken nur Entscheidungen
+- Alle sehen dieselbe Animation zur selben Zeit (der Host wartet auf jeden Client)
+- Verbindungsabbruch: Bot übernimmt den Platz; UPnP-Portfreigabe für das Internet
+- Tests: 400 simulierte Netzpartien prüfen, dass keine verdeckte Karte durchsickert;
+  `tests/net_smoke.ps1` spielt eine echte Netzpartie mit drei Prozessen
+
+Noch offen: Sound, Hotseat, Schwierigkeitsgrade, Tutorial, Englisch, Export für Mitspieler
+ohne Godot.
 
 ---
 
 ## 11. Nächste Schritte
 
 1. **Papier-Prototyp** — 65 Karten drucken, 5 Runden spielen, Balancing notieren
-2. **Regel-Engine** (GDScript, engine-unabhängig) + Tests
-3. **Konsolen-Prototyp** — komplettes Spiel headless durchspielbar
-4. **Andocken der Engine an die 3D-Szene** — Karten ausspielen, Ziehen, Reaktionskette
+2. ~~**Regel-Engine** (GDScript, engine-unabhängig) + Tests~~ — erledigt (v0.3)
+3. ~~**Konsolen-Prototyp** — komplettes Spiel headless durchspielbar~~ — erledigt (`--smoke`)
+4. ~~**Andocken der Engine an die 3D-Szene** — Karten ausspielen, Ziehen, Reaktionskette~~ — erledigt
 5. **Art-Pass** — ein Kartenlayout, final, als Vorlage für alle 65
 
 ---

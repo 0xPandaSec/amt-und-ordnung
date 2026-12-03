@@ -16,12 +16,99 @@ static func mat(color: Color, roughness: float = 0.85, metallic: float = 0.0) ->
 	return m
 
 
+## Haut: Subsurface-Scattering, damit Gesichter nicht wie Plastik wirken.
+static func skin_mat(color: Color) -> StandardMaterial3D:
+	var m := mat(color, 0.58)
+	m.subsurf_scatter_enabled = true
+	m.subsurf_scatter_strength = 0.45
+	m.subsurf_scatter_skin_mode = true
+	m.rim_enabled = true
+	m.rim = 0.18
+	m.rim_tint = 0.6
+	m.normal_enabled = true
+	m.normal_texture = noise_tex(0.9, 256, true, 1.2, 3, 41)
+	m.normal_scale = 0.25
+	m.uv1_scale = Vector3(6, 6, 6)
+	return m
+
+
+## Stoff: feines Rauschen als Normal Map, kein Glanz.
+static func cloth_mat(color: Color, weave: float = 0.55) -> StandardMaterial3D:
+	var m := mat(color, 0.96)
+	m.normal_enabled = true
+	m.normal_texture = noise_tex(1.6, 256, true, 3.0, 2, 17)
+	m.normal_scale = weave
+	m.uv1_scale = Vector3(9, 9, 9)
+	m.rim_enabled = true
+	m.rim = 0.08
+	m.rim_tint = 0.8
+	return m
+
+
+static var _noise_cache := {}
+
+
+## Kachelbare Rauschtextur, gecacht nach Parametern.
+static func noise_tex(freq: float, size: int = 512, normal: bool = false, bump: float = 4.0,
+		octaves: int = 5, seed_v: int = 1) -> NoiseTexture2D:
+	var key := "%s|%d|%s|%s|%d|%d" % [freq, size, normal, bump, octaves, seed_v]
+	if _noise_cache.has(key):
+		return _noise_cache[key]
+	var n := FastNoiseLite.new()
+	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	n.frequency = freq / float(size) * 8.0
+	n.fractal_octaves = octaves
+	n.seed = seed_v
+	var t := NoiseTexture2D.new()
+	t.width = size
+	t.height = size
+	t.seamless = true
+	t.noise = n
+	t.as_normal_map = normal
+	t.bump_strength = bump
+	_noise_cache[key] = t
+	return t
+
+
+## Flächenmaterial mit Farbvariation (Ramp dunkel -> hell) und Relief.
+## Triplanar in Weltkoordinaten: keine UVs nötig, nichts verzerrt an Box-Kanten.
+static func surface(light: Color, dark: Color, freq: float, uv_scale: float,
+		roughness: float = 0.9, bump: float = 3.0, seed_v: int = 1,
+		normal_strength: float = 0.6, axis_scale: Vector3 = Vector3.ONE) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	var albedo := noise_tex(freq, 512, false, 0.0, 6, seed_v)
+	var ramp := Gradient.new()
+	ramp.set_color(0, dark)
+	ramp.set_color(1, light)
+	var colored := albedo.duplicate() as NoiseTexture2D
+	colored.color_ramp = ramp
+	m.albedo_texture = colored
+	m.normal_enabled = true
+	m.normal_texture = noise_tex(freq * 1.7, 512, true, bump, 5, seed_v + 7)
+	m.normal_scale = normal_strength
+	m.roughness = roughness
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = axis_scale * uv_scale
+	return m
+
+
+## Holz mit Maserung: Rauschen stark entlang einer Achse gestreckt.
+static func wood_mat(light: Color, dark: Color, roughness: float = 0.55,
+		grain_along_x: bool = false, seed_v: int = 3) -> StandardMaterial3D:
+	var axis := Vector3(0.35, 0.35, 3.2) if not grain_along_x else Vector3(3.2, 0.35, 0.35)
+	var m := surface(light, dark, 2.4, 1.0, roughness, 1.6, seed_v, 0.35, axis)
+	return m
+
+
 static func card_mat(tex: Texture2D, glow: float = 0.07,
 		tint: Color = Color(1, 1, 1)) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = tex
 	m.albedo_color = tint
-	m.roughness = 0.58
+	# matt wie Karton: Glanzlichter der Lampe würden die Karte auswaschen
+	m.roughness = 0.82
+	m.metallic_specular = 0.25
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	# Karten sollen auch im Halbschatten lesbar bleiben.
@@ -105,6 +192,46 @@ static func torus(parent: Node3D, inner: float, outer: float, pos: Vector3, mate
 	parent.add_child(mi)
 	mi.position = pos
 	mi.rotation_degrees = rot
+	return mi
+
+
+## Ellipsoid mit Außenmaß size (Kugel mit Radius 0.5, skaliert). Grundform für alles Organische.
+static func blob(parent: Node3D, center: Vector3, size: Vector3, material: Material,
+		rot: Vector3 = Vector3.ZERO, segments: int = 24) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.5
+	mesh.height = 1.0
+	mesh.radial_segments = segments
+	mesh.rings = segments / 2
+	mi.mesh = mesh
+	mi.material_override = material
+	parent.add_child(mi)
+	mi.position = center
+	mi.rotation_degrees = rot
+	mi.scale = size
+	return mi
+
+
+## Kapsel zwischen zwei Punkten: runde Arme, Beine, Finger, Rohre.
+static func capsule(parent: Node3D, a: Vector3, b: Vector3, radius: float,
+		material: Material, segments: int = 16) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var mesh := CapsuleMesh.new()
+	mesh.radius = radius
+	mesh.height = a.distance_to(b) + radius * 2.0
+	mesh.radial_segments = segments
+	mesh.rings = 6
+	mi.mesh = mesh
+	mi.material_override = material
+	parent.add_child(mi)
+	mi.position = (a + b) * 0.5
+	var y := (b - a).normalized()
+	var x := y.cross(Vector3.FORWARD)
+	if x.length() < 0.01:
+		x = y.cross(Vector3.RIGHT)
+	x = x.normalized()
+	mi.basis = Basis(x, y, x.cross(y).normalized())
 	return mi
 
 

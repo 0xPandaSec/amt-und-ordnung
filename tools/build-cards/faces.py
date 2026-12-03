@@ -19,35 +19,53 @@ SCALE = 3  # 63 mm * 3 = 714 px breit
 BACK_CSS = """
 body.back-page { background: #2a2825; }
 .card.back {
-  background: #a8322f;
-  border: 0.5mm solid #1c1b18;
-  padding: 2.4mm;
+  --c: #a8322f;
+  background:
+    radial-gradient(circle, rgba(28, 27, 24, 0.28) 0.32mm, transparent 0.4mm) 0 0 / 1.6mm 1.6mm,
+    repeating-conic-gradient(from 0deg at 50% 46%, #b73a36 0deg 9deg, #a8322f 9deg 18deg);
+  border: 0.65mm solid #1c1b18;
+  padding: 2.6mm;
 }
+.card.back::before { display: none; }
 .card.back .plate {
   height: 100%;
-  border: 0.5mm solid #f4f1e8;
-  border-radius: 1.2mm;
+  border: 0.55mm solid #1c1b18;
+  border-radius: 1.6mm;
+  background: rgba(244, 241, 232, 0.06);
+  box-shadow: inset 0 0 0 0.6mm #f4f1e8;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4mm;
+  gap: 3mm;
   padding: 3mm;
 }
-.card.back .plate svg { width: 26mm; height: 26mm; }
+.card.back .plate svg {
+  width: 27mm;
+  height: 27mm;
+  filter: drop-shadow(0.8mm 0.8mm 0 #1c1b18);
+}
 .card.back .mark {
-  font-size: 5.6pt;
-  font-weight: 800;
-  letter-spacing: 0.22em;
+  font-family: "Bangers", "Impact", sans-serif;
+  font-size: 17pt;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  color: #e8d44d;
+  -webkit-text-stroke: 0.55mm #1c1b18;
+  paint-order: stroke fill;
+  text-shadow: 0.8mm 0.8mm 0 #1c1b18;
+  text-align: center;
+  transform: rotate(-4deg);
+}
+.card.back .sub {
+  font-size: 5pt;
+  font-weight: 700;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
   color: #f4f1e8;
-  text-align: center;
-  line-height: 1.5;
-}
-.card.back .rule {
-  width: 26mm;
-  height: 0.3mm;
-  background: rgba(244, 241, 232, 0.55);
+  background: #1c1b18;
+  padding: 0.6mm 1.8mm;
+  border-radius: 0.6mm;
 }
 """
 
@@ -89,6 +107,7 @@ def main() -> None:
 
     css = (Path(__file__).resolve().parent / "style.css").read_text(encoding="utf-8")
     page_css = f"""
+{B.font_css()}
 {css}
 {BACK_CSS}
 html, body {{ background: #2a2825; }}
@@ -102,11 +121,8 @@ html, body {{ background: #2a2825; }}
   <div class="card back">
     <div class="plate">
       {SEAL}
-      <div class="rule"></div>
       <div class="mark">Amt &amp; Ordnung</div>
-      <div class="mark" style="font-size:3.4pt;letter-spacing:0.14em;opacity:0.72">
-        Amt f&uuml;r allgemeine Ordnung
-      </div>
+      <div class="sub">Amt f&uuml;r allgemeine Ordnung</div>
     </div>
   </div>
 </div>"""
